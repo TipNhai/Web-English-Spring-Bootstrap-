@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: html(
+        head=~{::headContent},
+        content=~{::mainContent},
+        scripts=~{::scriptContent})}">
+<head>
+    <th:block th:fragment="headContent">
+        <style>
+            .flashcard-container {
+                perspective: 1000px;
+                max-width: 500px;
+                margin: 0 auto;
+                height: 350px;
+            }
+            .flashcard {
+                position: relative;
+                width: 100%;
+                height: 100%;
+                transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+                transform-style: preserve-3d;
+                cursor: pointer;
+            }
+            .flashcard.flipped {
+                transform: rotateY(180deg);
+            }
+            .card-face {
+                position: absolute;
+                width: 100%;
+                height: 100%;
+                backface-visibility: hidden;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                border-radius: 24px;
+                background: rgba(255, 255, 255, 0.9);
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+                border: 1px solid rgba(255,255,255,0.7);
+                padding: 2rem;
+                text-align: center;
+            }
+            .card-back {
+                transform: rotateY(180deg);
+                background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            }
+            .speaker-btn {
+                background: #f1f5f9;
+                border: none;
+                border-radius: 50%;
+                width: 48px;
+                height: 48px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: all 0.2s;
+                margin-top: 1rem;
+            }
+            .speaker-btn:hover {
+                background: #e2e8f0;
+                transform: scale(1.05);
+            }
+            .speaker-btn svg {
+                color: #3b82f6;
+            }
+            .action-buttons {
+                max-width: 500px;
+                margin: 2rem auto 0;
+                opacity: 0;
+                transform: translateY(10px);
+                transition: all 0.3s;
+                pointer-events: none;
+            }
+            .flashcard.flipped ~ .action-buttons {
+                opacity: 1;
+                transform: translateY(0);
+                pointer-events: auto;
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+    <th:block th:fragment="mainContent">
+        <div class="text-center mb-4">
+            <h2 class="fw-bold">Học Flashcard</h2>
+            <p class="text-muted">Nhấn vào thẻ để xem nghĩa, sau đó chọn mức độ Nhớ/Quên</p>
+        </div>
+
+        <div th:if="${not #lists.isEmpty(words)}">
+            <div class="flashcard-container" id="cardContainer">
+                <div class="flashcard" id="activeFlashcard">
+                    <!-- Front face -->
+                    <div class="card-face card-front">
+                        <h1 class="display-3 fw-bold text-dark mb-0" id="frontText">Vocabulary</h1>
+                        <p class="text-muted fs-5 mt-2 mb-0" id="frontPos">(Noun)</p>
+                        <!-- Web Speech API Trigger -->
+                        <button class="speaker-btn" onclick="event.stopPropagation(); playAudio(document.getElementById('frontText').innerText)">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                        </button>
+                    </div>
+                    <!-- Back face -->
+                    <div class="card-face card-back">
+                        <h3 class="fw-bold text-primary mb-3" id="backDef">Định nghĩa hiển thị ở đây</h3>
+                        <div class="bg-light p-3 rounded-3 text-start w-100">
+                            <p class="mb-1 text-dark fst-italic">"Ví dụ minh họa sẽ nằm ở đây để bạn dễ hiểu ngữ cảnh."</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="action-buttons d-flex gap-3">
+                    <button class="btn btn-outline-danger flex-grow-1 py-3 fw-bold rounded-4" onclick="nextCard(false)">
+                        Lặp Lại (Quên)
+                    </button>
+                    <button class="btn btn-primary flex-grow-1 py-3 fw-bold rounded-4 shadow-sm" onclick="nextCard(true)">
+                        Rất Dễ (Đã Nhớ)
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div th:if="${#lists.isEmpty(words)}" class="text-center p-5">
+            <h4 class="text-muted">Bạn chưa có từ vựng nào để ôn tập!</h4>
+            <a href="/" class="btn btn-primary mt-3">Thêm từ vựng mới</a>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="scriptContent">
+        <script>
+            // Flip logic
+            const flashcard = document.getElementById('activeFlashcard');
+            if (flashcard) {
+                flashcard.addEventListener('click', function() {
+                    this.classList.toggle('flipped');
+                });
+            }
+
+            // Web Speech API
+            function playAudio(text) {
+                if ('speechSynthesis' in window) {
+                    const speech = new SpeechSynthesisUtterance();
+                    speech.text = text;
+                    speech.lang = 'en-US';
+                    speech.rate = 0.9;
+                    window.speechSynthesis.speak(speech);
+                } else {
+                    alert("Trình duyệt của bạn không hỗ trợ Web Speech API.");
+                }
+            }
+
+            // Next logic (Mockup frontend only, in real case we would AJAX to update UserProgress)
+            function nextCard(remembered) {
+                alert(remembered ? "Đã ghi nhận nhớ từ!" : "Đã ghi nhận quên từ! Sẽ học lại sớm.");
+                // Tạm thời bỏ thẻ flipped để đi tới thẻ tiếp (Sẽ làm ajax thật sau)
+                flashcard.classList.remove('flipped');
+                // Reload data here
+            }
+        </script>
+    </th:block>
+</body>
+</html>
